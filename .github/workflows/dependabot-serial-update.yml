@@ -1,9 +1,13 @@
 name: Dependabot serial branch update
 
+# GitHub blocks the `pull_request_target` event by default on public
+# repositories, which made this workflow fail with a "startup_failure" before
+# any job could run. The workflow never checks out pull request code, so instead
+# of requesting a policy exception we trigger on pushes to `main`: once a
+# Dependabot PR is merged, update the oldest open Dependabot PR branch so its
+# "PR Check" re-runs and the auto-merge workflow can merge it.
 on:
-  pull_request_target:
-    types:
-      - closed
+  push:
     branches:
       - main
 
@@ -17,7 +21,12 @@ concurrency:
 
 jobs:
   update-next:
-    if: github.event.pull_request.merged == true && github.event.pull_request.user.login == 'dependabot[bot]'
+    # Only cascade for merges that came from a Dependabot PR: either a merge
+    # commit ("... from .../dependabot/...") or a Dependabot-authored squash.
+    if: >
+      github.event.head_commit != null &&
+      (contains(github.event.head_commit.message, 'dependabot/') ||
+      github.event.head_commit.author.name == 'dependabot[bot]')
     runs-on: ubuntu-latest
     steps:
       - name: Update oldest open Dependabot PR branch
